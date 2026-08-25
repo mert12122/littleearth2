@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Little Earth — Upside Down Learning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --parchment:#F4ECD8;
+    --brown:#3D2817;
+    --tan:#8B6F47;
+    --stone:#3F3226;
+    --rule:#C9B693;
+    --paper:#FBF6EA;
+    --needle:#3D2817;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--parchment);
+    color:var(--brown);
+    font-family:'Courier Prime','Courier New',monospace;
+    font-size:16px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:10px 14px 12px}
+
+  header{border-bottom:2px solid var(--brown);padding-bottom:6px;margin-bottom:10px}
+  h1{font-size:1.12rem;font-weight:700;letter-spacing:.06em;margin:0}
+  .sub{color:var(--stone);font-size:.74rem;margin-top:2px;letter-spacing:.04em}
+
+  .stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,240px);gap:12px;align-items:start}
+
+  .board{
+    background:var(--paper);
+    border:2px solid var(--brown);
+  }
+  canvas{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+  canvas.dragging{cursor:grabbing}
+  canvas:focus{outline:3px solid var(--tan);outline-offset:-3px}
+
+  .hint{
+    background:var(--parchment);
+    border-top:2px solid var(--brown);
+    padding:5px 10px;font-size:.72rem;color:var(--stone);
+    display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  }
+
+  .panel{display:flex;flex-direction:column;gap:8px}
+
+  .readout{border:2px solid var(--brown);background:var(--paper);padding:9px 12px;flex:none}
+  .readout h2{font-size:.72rem;letter-spacing:.14em;margin:0 0 10px;color:var(--brown);font-weight:700}
+  .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:3px 0;border-bottom:1px dotted var(--rule)}
+  .row:last-child{border-bottom:0}
+  .row .k{font-size:.78rem;color:var(--stone)}
+  .row .v{font-size:.95rem;font-weight:700;font-variant-numeric:tabular-nums}
+
+  .polar{border:2px solid var(--brown);background:var(--paper);padding:14px}
+  .polar h2{font-size:.72rem;letter-spacing:.14em;margin:0 0 10px;color:var(--brown);font-weight:700}
+  .polar canvas{display:block;width:100%;height:auto;background:#FFFFFF;border:1px solid var(--rule)}
+  .prow{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0 4px}
+  .prow .k{font-size:.78rem;color:var(--stone)}
+  .prow .v{font-size:1.05rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .ptab{width:100%;border-collapse:collapse;margin:8px 0 6px;font-size:.74rem}
+  .ptab th{color:var(--brown);font-weight:700;text-align:right;padding:3px 0;border-bottom:1px solid var(--rule);font-size:.68rem;letter-spacing:.04em}
+  .ptab th:first-child{text-align:left}
+  .ptab td{padding:3px 0;border-bottom:1px dotted var(--rule);text-align:right;font-variant-numeric:tabular-nums}
+  .ptab td:first-child{text-align:left}
+  .pnote{font-size:.76rem;color:var(--stone);margin:0 0 10px;min-height:2.4em;line-height:1.35}
+  .polar button{width:100%;margin-top:6px;text-align:center}
+  .polar .cmp{margin-top:12px;border-top:1px solid var(--rule);padding-top:10px}
+  .pcap{font-size:.68rem;letter-spacing:.1em;color:var(--brown);font-weight:700;margin-top:6px}
+
+  .controls{display:flex;flex-direction:column;gap:6px;flex:none}
+  button{
+    font-family:inherit;font-size:.8rem;font-weight:700;
+    background:var(--tan);color:#FBF6EA;
+    border:2px solid var(--brown);padding:7px 11px;
+    text-align:left;cursor:pointer;
+  }
+  button:hover:not(:disabled){background:var(--brown);color:var(--parchment)}
+  button:disabled{background:var(--paper);color:var(--rule);border-color:var(--rule);cursor:default}
+  button:focus-visible{outline:3px solid var(--tan);outline-offset:2px}
+  button.ghost{background:var(--paper);color:var(--brown);border-style:dashed;font-weight:400}
+
+  .toggles{border:2px solid var(--brown);background:var(--paper);padding:8px 12px;flex:none}
+  .toggles h2{font-size:.72rem;letter-spacing:.14em;margin:0 0 8px;color:var(--brown);font-weight:700}
+  .togs{display:flex;gap:16px;flex:none}
+  label.tog{display:flex;gap:7px;align-items:center;cursor:pointer;font-size:.75rem;color:var(--brown);white-space:nowrap}
+  label.tog input{accent-color:var(--brown);width:14px;height:14px;flex:none}
+
+  footer{margin-top:10px;padding-top:6px;border-top:1px solid var(--rule);
+    font-size:.72rem;color:var(--stone);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>A LITTLE EARTH</h1>
+    <div class="sub">A sphere of lodestone. Survey it with a compass needle.</div>
+  </header>
+
+  <div class="stage">
+
+    <div class="board">
+      <canvas id="c" width="1500" height="700" tabindex="0"
+              aria-label="A lodestone sphere. Drag the compass needle around it, or use the arrow keys."></canvas>
+      <div class="hint">
+        <span id="hint">Drag the needle around the sphere. Arrow keys work too.</span>
+        <span class="togs">
+          <label class="tog"><input type="checkbox" id="tField"> Lines of force</label>
+          <label class="tog"><input type="checkbox" id="tGrid"> Axis and equator</label>
+        </span>
+      </div>
+    </div>
+
+    <div class="panel">
+
+      <div class="readout">
+        <h2>NEEDLE READING</h2>
+        <div class="row"><span class="k">Position</span><span class="v" id="rPos">0&deg;</span></div>
+        <div class="row"><span class="k">Angle from level</span><span class="v" id="rDip">0&deg;</span></div>
+        <div class="row"><span class="k">Pull on the needle</span><span class="v" id="rStr">50%</span></div>
+      </div>
+
+      <div class="controls">
+        <button id="bLeave">Leave this needle behind</button>
+        <button id="bClear" class="ghost">Clear the needles</button>
+      </div>
+
+
+    </div>
+  </div>
+
+  <footer>
+    <span>Upside Down Learning</span>
+    <span>Position is measured from the equator. Inward means the needle points into the sphere.</span>
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var cv = document.getElementById('c');
+  var ctx = cv.getContext('2d');
+  var W = cv.width, H = cv.height;
+  var CX = W*0.45, CY = H*0.50, R = Math.min(W,H)*0.30;
+
+  var css = getComputedStyle(document.documentElement);
+  var C = {
+    brown: css.getPropertyValue('--brown').trim(),
+    tan:   css.getPropertyValue('--tan').trim(),
+    rule:  css.getPropertyValue('--rule').trim(),
+    stone: css.getPropertyValue('--stone').trim(),
+    parch: css.getPropertyValue('--parchment').trim()
+  };
+
+  // needle sits on a ring just off the surface; angle measured from +y (north)
+  var theta = Math.PI*0.5;          // start at the equator, right side
+  var LIFT  = R*0.20;               // how far off the surface the needle floats
+  var marks = [];
+  var show  = { field:false, grid:false };
+
+  // --- dipole field -------------------------------------------------------
+  // moment points south so the needle dives into the sphere at the north pole
+  function fieldAt(x, y){
+    var r = Math.hypot(x,y); if (r < 1e-6) return {x:0,y:0,m:0};
+    var ux = x/r, uy = y/r;
+    var mdotu = -uy;                                  // m = (0,-1)
+    var bx = (3*mdotu*ux) / (r*r*r);
+    var by = (3*mdotu*uy + 1) / (r*r*r);
+    return {x:bx, y:by, m:Math.hypot(bx,by)};
+  }
+
+  function needlePos(t){
+    var d = R + LIFT;
+    return { x: d*Math.sin(t), y: d*Math.cos(t) };    // t=0 at north pole
+  }
+
+  // --- drawing ------------------------------------------------------------
+  function toScreen(p){ return { x: CX + p.x, y: CY - p.y }; }
+
+  function drawSphere(){
+    ctx.save();
+    ctx.beginPath(); ctx.arc(CX,CY,R,0,Math.PI*2);
+    var g2 = ctx.createRadialGradient(CX-R*0.35, CY-R*0.40, R*0.08, CX, CY, R*1.06);
+    g2.addColorStop(0, '#7d6a55');
+    g2.addColorStop(0.55,'#5A4A3A');
+    g2.addColorStop(1, '#33281d');
+    ctx.fillStyle = g2; ctx.fill();
+    ctx.lineWidth = 5; ctx.strokeStyle = C.brown; ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawGrid(){
+    if(!show.grid) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(244,236,216,0.55)';
+    ctx.lineWidth = 2.5; ctx.setLineDash([9,7]);
+    ctx.beginPath(); ctx.moveTo(CX, CY-R); ctx.lineTo(CX, CY+R); ctx.stroke();   // axis
+    ctx.beginPath(); ctx.moveTo(CX-R, CY); ctx.lineTo(CX+R, CY); ctx.stroke();   // equator
+    ctx.setLineDash([]);
+    ctx.fillStyle = C.tan;
+    ctx.font = '700 20px "Courier Prime", monospace';
+    ctx.textAlign='center';
+    ctx.fillText('axis', CX, CY-R-16);
+    ctx.textAlign='left';
+    ctx.textAlign='right';
+    ctx.fillText('equator', CX-R-14, CY+8);
+    ctx.restore();
+  }
+
+  function drawFieldLines(){
+    if(!show.field) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(139,111,71,0.55)';
+    ctx.lineWidth = 2;
+    // seed below the equator, where the field leaves the sphere, and follow it
+    // over the top until it lands again in the northern hemisphere
+    // Every line is drawn from both ends: outward from a seed below the equator,
+    // and backward from its mirror above it. Loops that fit close up; loops too
+    // large for the frame break in the middle instead of trailing off one side.
+    var starts = [100,110,121,132,143,152,160,167];        // colatitude, degrees
+    for (var s=0; s<starts.length; s++){
+      for (var side=-1; side<=1; side+=2){
+        for (var end=0; end<2; end++){
+          var a = (end === 0 ? starts[s] : 180-starts[s]) * Math.PI/180;
+          var dir = (end === 0 ? 1 : -1);
+          var p = { x: side*R*Math.sin(a)*1.002, y: R*Math.cos(a)*1.002 };
+          ctx.beginPath();
+          var sp = toScreen(p); ctx.moveTo(sp.x, sp.y);
+          for (var i=0;i<7000;i++){
+            var b = fieldAt(p.x, p.y);
+            if (b.m < 1e-14) break;
+            p = { x: p.x + dir*(b.x/b.m)*2.4, y: p.y + dir*(b.y/b.m)*2.4 };
+            var d = Math.hypot(p.x,p.y);
+            if (d < R*0.998 && i > 8) break;
+            var q = toScreen(p);
+            if (q.x < 6 || q.x > W-6 || q.y < 6 || q.y > H-6) break;
+            ctx.lineTo(q.x, q.y);
+          }
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawNeedle(t, faded){
+    var p = needlePos(t);
+    var b = fieldAt(p.x, p.y);
+    if (b.m < 1e-12) return;
+    var ux = b.x/b.m, uy = b.y/b.m;
+    var L = R*0.30, HW = R*0.052;
+    var c = toScreen(p);
+    var dx = ux, dy = -uy;                            // screen space
+    var px = -dy, py = dx;
+
+    ctx.save();
+    ctx.globalAlpha = faded ? 0.42 : 1;
+    // dark half (north-seeking end)
+    ctx.beginPath();
+    ctx.moveTo(c.x + dx*L, c.y + dy*L);
+    ctx.lineTo(c.x + px*HW, c.y + py*HW);
+    ctx.lineTo(c.x - px*HW, c.y - py*HW);
+    ctx.closePath();
+    ctx.fillStyle = C.brown; ctx.fill();
+    // light half
+    ctx.beginPath();
+    ctx.moveTo(c.x - dx*L, c.y - dy*L);
+    ctx.lineTo(c.x + px*HW, c.y + py*HW);
+    ctx.lineTo(c.x - px*HW, c.y - py*HW);
+    ctx.closePath();
+    ctx.fillStyle = '#FBF6EA'; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = C.brown; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(c.x + dx*L, c.y + dy*L);
+    ctx.lineTo(c.x + px*HW, c.y + py*HW);
+    ctx.lineTo(c.x - px*HW, c.y - py*HW);
+    ctx.closePath(); ctx.stroke();
+    // pivot
+    ctx.beginPath(); ctx.arc(c.x, c.y, HW*0.62, 0, Math.PI*2);
+    ctx.fillStyle = '#FBF6EA'; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = C.brown; ctx.stroke();
+    ctx.restore();
+  }
+
+  function render(){
+    ctx.clearRect(0,0,W,H);
+    drawFieldLines();
+    drawSphere();
+    drawGrid();
+    for (var i=0;i<marks.length;i++) drawNeedle(marks[i], true);
+    drawNeedle(theta, false);
+    updateReadout();
+  }
+
+  function updateReadout(){
+    var p = needlePos(theta);
+    var b = fieldAt(p.x, p.y);
+    var r = Math.hypot(p.x,p.y);
+    var lat = Math.asin(Math.max(-1,Math.min(1, p.y/r)))*180/Math.PI;  // + north, - south
+    var latAbs = Math.abs(lat);
+    var ur = {x:p.x/r, y:p.y/r};
+    var radial = b.x*ur.x + b.y*ur.y;                 // + outward
+    var horiz  = Math.sqrt(Math.max(b.m*b.m - radial*radial, 0));
+    var dip = Math.atan2(-radial, horiz)*180/Math.PI; // + means pointing inward
+
+    var pole = fieldAt(0, R+LIFT).m;
+    var pct = Math.round((b.m/pole)*100);
+
+    var dirWord = lat >= 0 ? 'N' : 'S';
+    document.getElementById('rPos').textContent =
+      (latAbs < 0.5 ? '0\u00B0 (equator)' : latAbs.toFixed(0)+'\u00B0 ' + dirWord);
+    var d = Math.abs(dip);
+    document.getElementById('rDip').textContent =
+      (d < 0.5 ? 'level' : d.toFixed(0)+'\u00B0 ' + (dip>0 ? 'inward' : 'outward'));
+    document.getElementById('rStr').textContent = pct + '%';
+  }
+
+  // --- interaction --------------------------------------------------------
+  function pointTheta(ev){
+    var rect = cv.getBoundingClientRect();
+    var k = Math.min(rect.width/W, rect.height/H);       // object-fit: contain
+    var ox = (rect.width  - W*k)/2;
+    var oy = (rect.height - H*k)/2;
+    var sx = (ev.clientX - rect.left - ox)/k;
+    var sy = (ev.clientY - rect.top  - oy)/k;
+    return Math.atan2(sx - CX, CY - sy);
+  }
+
+  var dragging = false;
+  cv.addEventListener('pointerdown', function(ev){
+    dragging = true; cv.classList.add('dragging');
+    cv.setPointerCapture(ev.pointerId);
+    theta = pointTheta(ev); render();
+  });
+  cv.addEventListener('pointermove', function(ev){
+    if(!dragging) return;
+    theta = pointTheta(ev); render();
+  });
+  cv.addEventListener('pointerup', function(ev){
+    dragging = false; cv.classList.remove('dragging');
+  });
+  cv.addEventListener('keydown', function(ev){
+    var step = ev.shiftKey ? 0.01 : 0.05;
+    if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown'){ theta -= step; }
+    else if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp'){ theta += step; }
+    else if (ev.key === 'Enter' || ev.key === ' '){ leave(); ev.preventDefault(); return; }
+    else return;
+    ev.preventDefault(); render();
+  });
+
+  function leave(){
+    marks.push(theta);
+    document.getElementById('hint').textContent =
+      marks.length + (marks.length === 1 ? ' needle left behind.' : ' needles left behind.');
+    render();
+  }
+
+  document.getElementById('bLeave').addEventListener('click', leave);
+  document.getElementById('bClear').addEventListener('click', function(){
+    marks = [];
+    document.getElementById('hint').textContent = 'Drag the needle around the sphere. Arrow keys work too.';
+    render();
+  });
+  document.getElementById('tField').addEventListener('change', function(e){ show.field = e.target.checked; render(); });
+  document.getElementById('tGrid').addEventListener('change', function(e){ show.grid = e.target.checked; render(); });
+
+  render();
+})();
+</script>
+</body>
+</html>
